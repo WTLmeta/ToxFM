@@ -16,7 +16,7 @@ from toxfm.models.smiles import SMILESVocabulary
 from toxfm.data.dataset import MultimodalFinetuneDataset
 from toxfm.data.protein_graph import load_protein_graph_data
 from toxfm.data.folds import find_fold_files
-from toxfm.utils.metrics import compute_metrics, FocalLoss
+from toxfm.utils.metrics import compute_metrics
 from torch_geometric.data import Batch as PyGBatch
 
 
@@ -58,14 +58,8 @@ def custom_collate_fn(batch, modalities):
 
 def train_fold(fold_num, train_csv, val_csv, modalities, model, device,
                lincs_edge_index, lincs_edge_attr, epochs, batch_size, learning_rate, output_dir,
-               loss_type="weighted_ce", loss_alpha=0.25, loss_gamma=2.0, toxicity_name="unknown"):
-    """Train a single fold, using test.csv as the validation set.
-
-    Args:
-        loss_type: loss function type ("weighted_ce", "focal")
-        loss_alpha: alpha parameter of Focal Loss
-        loss_gamma: gamma parameter of Focal Loss
-    """
+               toxicity_name="unknown"):
+    """Train a single fold, using test.csv as the validation set."""
     import time
 
     start_time = time.time()
@@ -75,7 +69,6 @@ def train_fold(fold_num, train_csv, val_csv, modalities, model, device,
     print(f"训练集：{train_csv}")
     print(f"验证集 (test.csv): {val_csv}")
     print(f"使用模态：{modalities}")
-    print(f"损失函数：{loss_type} (alpha={loss_alpha}, gamma={loss_gamma})")
     print(f"{'='*60}\n")
 
     # Create the vocabulary (use the predefined vocabulary; no need to build it from SMILES)
@@ -132,15 +125,10 @@ def train_fold(fold_num, train_csv, val_csv, modalities, model, device,
     neg_ratio = 1 - pos_ratio
     print(f"  训练集类别分布：正类={pos_ratio:.3f}, 负类={neg_ratio:.3f}")
 
-    # Select the loss function according to loss_type
-    if loss_type == "focal":
-        criterion = FocalLoss(alpha=loss_alpha, gamma=loss_gamma)
-        print(f"  使用 Focal Loss: alpha={loss_alpha}, gamma={loss_gamma}")
-    else:  # weighted_ce
-        # Create class weights for CrossEntropyLoss
-        class_weights = torch.tensor([1.0 / neg_ratio, 1.0 / pos_ratio], dtype=torch.float32, device=device)
-        criterion = torch.nn.CrossEntropyLoss(weight=class_weights)
-        print(f"  使用 Weighted CrossEntropy Loss")
+    # Create class weights for CrossEntropyLoss to handle class imbalance
+    class_weights = torch.tensor([1.0 / neg_ratio, 1.0 / pos_ratio], dtype=torch.float32, device=device)
+    criterion = torch.nn.CrossEntropyLoss(weight=class_weights)
+    print(f"  使用 Weighted CrossEntropy Loss")
 
     # Learning-rate warmup + cosine annealing scheduler
     # Warm up for 5 epochs, then use cosine annealing
@@ -380,12 +368,6 @@ def main():
                         help='学习率')
     parser.add_argument('--device', type=str, default='cuda' if torch.cuda.is_available() else 'cpu',
                         help='设备类型')
-    parser.add_argument('--loss_type', type=str, default='weighted_ce', choices=['weighted_ce', 'focal'],
-                        help='损失函数类型: weighted_ce (加权交叉熵) 或 focal (Focal Loss)')
-    parser.add_argument('--loss_alpha', type=float, default=0.25,
-                        help='Focal Loss的alpha参数 (类别权重平衡)')
-    parser.add_argument('--loss_gamma', type=float, default=2.0,
-                        help='Focal Loss的gamma参数 (难易样本权重)')
 
     args = parser.parse_args()
 
@@ -428,7 +410,6 @@ def main():
     print(f"批次大小：{batch_size}")
     print(f"学习率：{learning_rate}")
     print(f"设备：{device}")
-    print(f"损失函数：{args.loss_type} (alpha={args.loss_alpha}, gamma={args.loss_gamma})")
 
     # Find fold files
     fold_files = find_fold_files(base_dir)
@@ -554,9 +535,6 @@ def main():
             batch_size=batch_size,
             learning_rate=learning_rate,
             output_dir=output_dir,
-            loss_type=args.loss_type,
-            loss_alpha=args.loss_alpha,
-            loss_gamma=args.loss_gamma,
             toxicity_name=toxicity_name
         )
         cv_results.append(fold_metrics)
@@ -594,8 +572,7 @@ def main():
     from datetime import datetime
     timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
     modalities_str = '_'.join(modalities) if isinstance(modalities, list) else str(modalities)
-    loss_str = f"{args.loss_type}_a{args.loss_alpha}_g{args.loss_gamma}"
-    results_file = os.path.join(output_dir, f'cv_results_{timestamp}_{modalities_str}_{loss_str}.txt')
+    results_file = os.path.join(output_dir, f'cv_results_{timestamp}_{modalities_str}.txt')
 
     with open(results_file, 'w', encoding='utf-8') as f:
         f.write("=" * 60 + "\n")
@@ -610,10 +587,7 @@ def main():
         f.write(f"Epochs: {epochs}\n")
         f.write(f"Batch Size: {batch_size}\n")
         f.write(f"Learning Rate: {learning_rate}\n")
-        f.write(f"Device: {device}\n")
-        f.write(f"Loss Type: {args.loss_type}\n")
-        f.write(f"Loss Alpha: {args.loss_alpha}\n")
-        f.write(f"Loss Gamma: {args.loss_gamma}\n\n")
+        f.write(f"Device: {device}\n\n")
 
         f.write("每折结果:\n")
         for i, result in enumerate(cv_results):

@@ -8,8 +8,15 @@ dataset_splits/
 *.pt
 *.ckpt
 
-# Legacy (original monolithic scripts, kept locally only)
+# Archives
+*.zip
+*.tar.gz
+
+# Legacy scripts (kept locally only)
 legacy/
+explain_buble.py
+
+
 
 # Python
 __pycache__/

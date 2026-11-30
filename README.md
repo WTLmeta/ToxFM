@@ -109,8 +109,5 @@ python run_cv.py \
   --gene_list_file gene_list.txt \
   --modalities mol smiles lincs_embed lincs_graph \
   --epochs 50 --batch_size 32 --learning_rate 3e-4 \
-  --loss_type weighted_ce \
   --output_dir output/cv_results
 ```
-
-Set `--loss_type focal --loss_alpha 0.25 --loss_gamma 2.0` to switch to the Focal Loss.

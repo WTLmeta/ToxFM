@@ -61,38 +61,3 @@ def compute_metrics(pred):
     }
 
 
-class FocalLoss(torch.nn.Module):
-    """Focal Loss for binary/multi-class classification"""
-    def __init__(self, alpha=0.25, gamma=2.0, reduction='mean'):
-        super(FocalLoss, self).__init__()
-        self.alpha = alpha
-        self.gamma = gamma
-        self.reduction = reduction
-
-    def forward(self, logits, targets):
-        """
-        Args:
-            logits: [batch_size, num_classes]
-            targets: [batch_size]
-        """
-        probs = torch.softmax(logits, dim=1)
-        p = probs[:, 1]  # positive class probability
-        p = torch.clamp(p, 1e-8, 1.0 - 1e-8)
-
-        # p_t: probability of the correct class
-        p_t = torch.where(targets == 1, p, 1 - p)
-
-        # alpha_t: class weight
-        alpha_t = torch.where(targets == 1, self.alpha, 1 - self.alpha)
-
-        # Focal weight
-        focal_weight = alpha_t * torch.pow(1 - p_t, self.gamma)
-
-        loss = -focal_weight * torch.log(p_t)
-
-        if self.reduction == 'mean':
-            return loss.mean()
-        elif self.reduction == 'sum':
-            return loss.sum()
-        else:
-            return loss

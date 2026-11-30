@@ -1,7 +1,12 @@
-# Data files (too large for GitHub)
-merged_lincs_combined.csv
+# Data files (too large for GitHub, uploaded via Git LFS)
+# merged_lincs_combined.csv
 dataset_splits/
 *.csv
+
+# Archives (uploaded via Git LFS)
+# Tox_FM_datasets.zip
+*.zip
+*.tar.gz
 
 # Model checkpoints
 *.pth

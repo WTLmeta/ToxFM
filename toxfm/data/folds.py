@@ -3,10 +3,10 @@ import os
 
 def find_fold_files(base_dir):
     """Find all fold train and validation files"""
-    print(f"\n在目录 {base_dir} 中查找 fold 文件...")
+    print(f"\nSearching for fold files in directory {base_dir}...")
 
     if not os.path.exists(base_dir):
-        print(f"目录不存在：{base_dir}")
+        print(f"Directory does not exist: {base_dir}")
         return []
 
     fold_files = []
@@ -42,6 +42,6 @@ def find_fold_files(base_dir):
                 break
 
         if not found:
-            print(f"  ✗ Fold {i}: 未找到文件")
+            print(f"  ✗ Fold {i}: files not found")
 
     return fold_files

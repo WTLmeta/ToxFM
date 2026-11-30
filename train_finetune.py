@@ -112,17 +112,17 @@ def finetune_multimodal(csv_file_path, modalities, output_dir,
         cv_folds: number of cross-validation folds
         device: device
     """
-    print(f"开始多模态微调，使用模态: {modalities}")
-    print(f"加载预训练模型: {pretrained_model_path}")
+    print(f"Starting multimodal fine-tuning with modalities: {modalities}")
+    print(f"Loading pretrained model: {pretrained_model_path}")
 
     # Read the CSV file to get gene expression columns
     df = pd.read_csv(csv_file_path)
     gene_expression_cols = [col for col in df.columns if col not in ['SMILES', 'Label', 'label', 'pert_id']]
 
     # Build the vocabulary
-    print("1. 创建词汇表...")
+    print("1. Building vocabulary...")
     vocab = SMILESVocabulary()
-    print(f"词汇表大小: {vocab.vocab_size}")
+    print(f"Vocabulary size: {vocab.vocab_size}")
 
     # Prepare LINCS graph data (if needed)
     lincs_edge_index = None
@@ -130,7 +130,7 @@ def finetune_multimodal(csv_file_path, modalities, output_dir,
     lincs_gene_list = []
 
     if 'lincs_graph' in modalities and gene_list_file:
-        print("2. 加载LINCS蛋白质图数据...")
+        print("2. Loading LINCS protein graph data...")
         lincs_edge_index, lincs_edge_attr, lincs_gene_list = load_protein_graph_data(gene_list_file)
         if lincs_edge_index is not None:
             lincs_edge_index = lincs_edge_index.to(device)
@@ -138,7 +138,7 @@ def finetune_multimodal(csv_file_path, modalities, output_dir,
                 lincs_edge_attr = lincs_edge_attr.to(device)
             print(f"Loaded LINCS graph with {len(lincs_gene_list)} nodes and {lincs_edge_index.size(1)} edges")
         else:
-            print("警告: 未能加载LINCS图数据，将使用虚拟图结构")
+            print("Warning: failed to load LINCS graph data, a dummy graph structure will be used")
 
     # Get the number of classes
     if 'Label' in df.columns:
@@ -146,10 +146,10 @@ def finetune_multimodal(csv_file_path, modalities, output_dir,
     elif 'label' in df.columns:
         num_classes = len(df['label'].unique())
     else:
-        raise ValueError("CSV文件必须包含'Label'或'label'列")
+        raise ValueError("The CSV file must contain a 'Label' or 'label' column")
 
     # Load the pretrained model
-    print("3. 加载预训练模型...")
+    print("3. Loading pretrained model...")
     checkpoint = torch.load(pretrained_model_path, map_location=device)
 
     # Create the model instance
@@ -171,7 +171,7 @@ def finetune_multimodal(csv_file_path, modalities, output_dir,
     model_dict.update(pretrained_dict)
     model.load_state_dict(model_dict, strict=False)
 
-    print("预训练模型加载完成")
+    print("Pretrained model loaded")
 
     # Initialize cross-validation
     skf = StratifiedKFold(n_splits=cv_folds, shuffle=True, random_state=42)
@@ -269,7 +269,7 @@ def finetune_multimodal(csv_file_path, modalities, output_dir,
         # Loss function
         criterion = torch.nn.CrossEntropyLoss()
 
-        print(f"  开始训练 Fold {fold + 1}...")
+        print(f"  Starting training for Fold {fold + 1}...")
         model.train()
 
         for epoch in range(epochs):
@@ -319,7 +319,7 @@ def finetune_multimodal(csv_file_path, modalities, output_dir,
             print(f"  Epoch {epoch + 1}/{epochs}, Average Loss: {avg_loss:.4f}")
 
         # Evaluate on the validation set
-        print(f"  开始评估 Fold {fold + 1}...")
+        print(f"  Starting evaluation for Fold {fold + 1}...")
         model.eval()
         all_predictions = []
         all_labels_eval = []
@@ -358,7 +358,7 @@ def finetune_multimodal(csv_file_path, modalities, output_dir,
         fold_metrics = compute_metrics(eval_pred)
         cv_results.append(fold_metrics)
 
-        print(f"  Fold {fold + 1} 结果: {fold_metrics}")
+        print(f"  Fold {fold + 1} results: {fold_metrics}")
 
     # Compute mean and standard deviation of the cross-validation results
     metrics_keys = ['auc', 'aupr', 'spe', 'sen', 'pre', 'f1', 'acc']
@@ -372,13 +372,13 @@ def finetune_multimodal(csv_file_path, modalities, output_dir,
             std_results[key] = np.std(values)
 
     # Print cross-validation results
-    print(f"\n{cv_folds}折交叉验证结果:")
+    print(f"\n{cv_folds}-fold cross-validation results:")
     for key in metrics_keys:
         if key in mean_results:
             print(f"{key.upper()}: {mean_results[key]:.4f} ± {std_results[key]:.4f}")
 
     # Retrain the model on the full dataset and save it
-    print("\n使用完整数据集重新训练模型...")
+    print("\nRetraining the model on the full dataset...")
 
     # Create the full data loader
     full_loader = DataLoader(full_dataset, batch_size=batch_size, shuffle=True, collate_fn=custom_collate_fn)
@@ -458,50 +458,50 @@ def finetune_multimodal(csv_file_path, modalities, output_dir,
         'modalities_used': modalities
     }, model_save_path)
 
-    print(f"微调模型已保存到 {model_save_path}")
+    print(f"Fine-tuned model saved to {model_save_path}")
 
     return mean_results, std_results
 
 
 def main():
     import argparse
-    parser = argparse.ArgumentParser(description='多模态模型微调 - 支持四种模态的不同组合')
+    parser = argparse.ArgumentParser(description='Multimodal model fine-tuning - supports different combinations of the four modalities')
     parser.add_argument('--csv_file', type=str, default='/home/linfeng/pretrain-gnns-2/merge_linc.csv',
-                        help='包含SMILES和标签的CSV文件路径')
+                        help='Path to the CSV file containing SMILES and labels')
     parser.add_argument('--pretrained_model_path', type=str, default='/home/linfeng/toxfm/multimodal_pretrain_model.pth',
-                        help='预训练模型路径')
+                        help='Path to the pretrained model')
     parser.add_argument('--modalities', type=str, nargs='+', default=['lincs_embed'],
                         choices=['mol', 'smiles', 'lincs_embed', 'lincs_graph'],
-                        help='要使用的模态组合，可选: mol, smiles, lincs_embed, lincs_graph')
+                        help='Modality combination to use, options: mol, smiles, lincs_embed, lincs_graph')
     parser.add_argument('--output_dir', type=str, default='./multimodal_finetuned',
-                        help='微调后模型输出目录')
+                        help='Output directory for the fine-tuned models')
     parser.add_argument('--gene_list_file', type=str, default='/home/linfeng/pretrain-gnns-2/chem/gene_list.txt',
-                        help='LINCS基因列表文件路径（当使用lincs_graph模态时必需）')
+                        help='Path to the LINCS gene list file (required when using the lincs_graph modality)')
     parser.add_argument('--epochs', type=int, default=50,
-                        help='训练轮数')
+                        help='Number of training epochs')
     parser.add_argument('--batch_size', type=int, default=64,
-                        help='批次大小')
+                        help='Batch size')
     parser.add_argument('--cv_folds', type=int, default=5,
-                        help='交叉验证折数')
+                        help='Number of cross-validation folds')
     parser.add_argument('--device', type=str, default='cuda' if torch.cuda.is_available() else 'cpu',
-                        help='设备')
+                        help='Device')
     parser.add_argument('--learning_rate', type=float, default=3e-4,
-                        help='学习率')
+                        help='Learning rate')
 
     args = parser.parse_args()
 
     # Check file existence
     if not os.path.exists(args.csv_file):
-        raise FileNotFoundError(f"CSV文件不存在: {args.csv_file}")
+        raise FileNotFoundError(f"CSV file does not exist: {args.csv_file}")
 
     if not os.path.exists(args.pretrained_model_path):
-        raise FileNotFoundError(f"预训练模型不存在: {args.pretrained_model_path}")
+        raise FileNotFoundError(f"Pretrained model does not exist: {args.pretrained_model_path}")
 
     if 'lincs_graph' in args.modalities and args.gene_list_file is None:
-        raise ValueError("当使用lincs_graph模态时，必须提供gene_list_file参数")
+        raise ValueError("The gene_list_file argument must be provided when using the lincs_graph modality")
 
     if args.gene_list_file is not None and not os.path.exists(args.gene_list_file):
-        raise FileNotFoundError(f"基因列表文件不存在: {args.gene_list_file}")
+        raise FileNotFoundError(f"Gene list file does not exist: {args.gene_list_file}")
 
     # Create the output directory
     os.makedirs(args.output_dir, exist_ok=True)
@@ -520,7 +520,7 @@ def main():
         learning_rate=args.learning_rate
     )
 
-    print("\n最终结果:")
+    print("\nFinal results:")
     metrics_keys = ['auc', 'aupr', 'spe', 'sen', 'pre', 'f1', 'acc']
     for key in metrics_keys:
         if key in mean_results:

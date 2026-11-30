@@ -15,10 +15,22 @@ def create_protein_graph(gene_list, required_score=400):
         "caller_identity": "pretrain_gnns"
     }
 
-    response = requests.post(f"{string_api_url}/{output_format}/{method}", data=params)
+    try:
+        response = requests.post(f"{string_api_url}/{output_format}/{method}", data=params, timeout=30)
+    except Exception as e:
+        print(f"STRING API request exception (offline): {e}")
+        # Create a connected star graph as a fallback
+        G = nx.DiGraph()
+        for gene in gene_list:
+            G.add_node(gene)
+        if len(gene_list) > 1:
+            center_node = gene_list[0]
+            for gene in gene_list[1:]:
+                G.add_edge(center_node, gene, weight=0.5)
+        return G
 
     if response.status_code != 200:
-        print(f"STRING API请求失败: {response.status_code}")
+        print(f"STRING API request failed: {response.status_code}")
         # Create a connected graph as a fallback, using directed edges
         G = nx.DiGraph()  # Use a directed graph
         for gene in gene_list:
@@ -84,7 +96,7 @@ def load_gene_list(filepath):
             gene_list = [line.strip() for line in f.readlines() if line.strip()]
         return gene_list
     except Exception as e:
-        print(f"加载基因列表时出错: {e}")
+        print(f"Error loading gene list: {e}")
         return []
 
 

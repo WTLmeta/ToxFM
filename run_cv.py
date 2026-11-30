@@ -65,10 +65,10 @@ def train_fold(fold_num, train_csv, val_csv, modalities, model, device,
     start_time = time.time()
 
     print(f"\n{'='*60}")
-    print(f"Fold {fold_num + 1} 训练开始")
-    print(f"训练集：{train_csv}")
-    print(f"验证集 (test.csv): {val_csv}")
-    print(f"使用模态：{modalities}")
+    print(f"Fold {fold_num + 1} training started")
+    print(f"Training set: {train_csv}")
+    print(f"Validation set (test.csv): {val_csv}")
+    print(f"Modalities: {modalities}")
     print(f"{'='*60}\n")
 
     # Create the vocabulary (use the predefined vocabulary; no need to build it from SMILES)
@@ -104,8 +104,8 @@ def train_fold(fold_num, train_csv, val_csv, modalities, model, device,
         collate_fn=lambda batch: custom_collate_fn(batch, modalities)
     )
 
-    print(f"训练集样本数：{len(train_dataset)}")
-    print(f"验证集样本数：{len(val_dataset)}")
+    print(f"Training set size: {len(train_dataset)}")
+    print(f"Validation set size: {len(val_dataset)}")
 
     # Reinitialize the classification head
     model.classification_head = torch.nn.Sequential(
@@ -123,12 +123,12 @@ def train_fold(fold_num, train_csv, val_csv, modalities, model, device,
     train_labels = pd.read_csv(train_csv)['Label'].values
     pos_ratio = np.sum(train_labels == 1) / len(train_labels)
     neg_ratio = 1 - pos_ratio
-    print(f"  训练集类别分布：正类={pos_ratio:.3f}, 负类={neg_ratio:.3f}")
+    print(f"  Training set class distribution: positive={pos_ratio:.3f}, negative={neg_ratio:.3f}")
 
     # Create class weights for CrossEntropyLoss to handle class imbalance
     class_weights = torch.tensor([1.0 / neg_ratio, 1.0 / pos_ratio], dtype=torch.float32, device=device)
     criterion = torch.nn.CrossEntropyLoss(weight=class_weights)
-    print(f"  使用 Weighted CrossEntropy Loss")
+    print(f"  Using Weighted CrossEntropy Loss")
 
     # Learning-rate warmup + cosine annealing scheduler
     # Warm up for 5 epochs, then use cosine annealing
@@ -271,18 +271,18 @@ def train_fold(fold_num, train_csv, val_csv, modalities, model, device,
                 'val_auc': val_auc,
                 'fold': fold_num + 1,
             }, best_model_path)
-            print(f"  ★ 保存最佳模型 (AUC={val_auc:.4f}) → {best_model_path}")
+            print(f"  ★ Saved best model (AUC={val_auc:.4f}) → {best_model_path}")
             patience_counter = 0
         else:
             patience_counter += 1
             if patience_counter >= patience:
-                print(f"   Early Stopping: AUC 连续 {patience} 个 epoch 未提升，停止训练")
+                print(f"   Early Stopping: AUC did not improve for {patience} consecutive epochs, stopping training")
                 break
 
         model.train()
 
     # Final validation
-    print(f"\n  Fold {fold_num + 1} 最终验证（加载最佳模型）...")
+    print(f"\n  Fold {fold_num + 1} final validation (loading best model)...")
     checkpoint = torch.load(best_model_path, map_location=device, weights_only=False)
     model.load_state_dict(checkpoint['model_state_dict'])
     model.eval()
@@ -337,7 +337,7 @@ def train_fold(fold_num, train_csv, val_csv, modalities, model, device,
     fold_metrics['training_time'] = training_time
     fold_metrics['modalities'] = modalities
 
-    print(f"\n  Fold {fold_num + 1} 结果:")
+    print(f"\n  Fold {fold_num + 1} results:")
     for key, value in fold_metrics.items():
         if key != 'modalities':  # modality info displayed separately
             print(f"    {key.upper()}: {value:.4f}" if isinstance(value, float) else f"    {key.upper()}: {value}")
@@ -348,31 +348,31 @@ def train_fold(fold_num, train_csv, val_csv, modalities, model, device,
 def main():
     import argparse
 
-    parser = argparse.ArgumentParser(description='使用已划分的 5 折数据集进行交叉验证')
+    parser = argparse.ArgumentParser(description='Cross-validation using pre-split 5-fold datasets')
     parser.add_argument('--base_dir', type=str, default='/home/linfeng/toxfm/dataset_splits/acute_no_overlap_42',
-                        help='5 折数据集目录路径')
+                        help='Directory of the 5-fold dataset')
     parser.add_argument('--pretrained_model_path', type=str, default='/home/linfeng/toxfm/multimodal_pretrain_model.pth',
-                        help='预训练模型路径')
+                        help='Path to the pretrained model')
     parser.add_argument('--gene_list_file', type=str, default='/home/linfeng/toxfm/gene_list.txt',
-                        help='LINCS 基因列表文件路径')
+                        help='Path to the LINCS gene list file')
     parser.add_argument('--output_dir', type=str, default='./multimodal_finetune_5fold_results',
-                        help='输出目录')
+                        help='Output directory')
     parser.add_argument('--modalities', type=str, nargs='+', default=['mol', 'smiles', 'lincs_embed', 'lincs_graph'],
                         choices=['mol', 'smiles', 'lincs_embed', 'lincs_graph'],
-                        help='要使用的模态组合')
+                        help='Modality combination to use')
     parser.add_argument('--epochs', type=int, default=50,
-                        help='训练轮数')
+                        help='Number of training epochs')
     parser.add_argument('--batch_size', type=int, default=32,
-                        help='批次大小')
+                        help='Batch size')
     parser.add_argument('--learning_rate', type=float, default=3e-4,
-                        help='学习率')
+                        help='Learning rate')
     parser.add_argument('--device', type=str, default='cuda' if torch.cuda.is_available() else 'cpu',
-                        help='设备类型')
+                        help='Device type')
 
     args = parser.parse_args()
 
     print("=" * 60)
-    print("使用已划分的 5 折数据集进行交叉验证")
+    print("Cross-validation using pre-split 5-fold datasets")
     print("=" * 60)
 
     # Configure parameters
@@ -400,47 +400,47 @@ def main():
     learning_rate = args.learning_rate
     device = torch.device(args.device)
 
-    print(f"\n数据集目录：{base_dir}")
-    print(f"毒性名称：{toxicity_name}")
-    print(f"预训练模型：{pretrained_model_path}")
-    print(f"基因列表：{gene_list_file}")
-    print(f"输出目录：{output_dir}")
-    print(f"\n使用的模态：{', '.join(modalities)}")
-    print(f"训练轮数：{epochs}")
-    print(f"批次大小：{batch_size}")
-    print(f"学习率：{learning_rate}")
-    print(f"设备：{device}")
+    print(f"\nDataset directory: {base_dir}")
+    print(f"Toxicity name: {toxicity_name}")
+    print(f"Pretrained model: {pretrained_model_path}")
+    print(f"Gene list: {gene_list_file}")
+    print(f"Output directory: {output_dir}")
+    print(f"\nModalities used: {', '.join(modalities)}")
+    print(f"Epochs: {epochs}")
+    print(f"Batch size: {batch_size}")
+    print(f"Learning rate: {learning_rate}")
+    print(f"Device: {device}")
 
     # Find fold files
     fold_files = find_fold_files(base_dir)
 
     if len(fold_files) == 0:
-        print("\n错误：未找到任何 fold 的数据文件")
-        print("\n请确认数据集目录结构，支持以下命名模式:")
+        print("\nError: no fold data files found")
+        print("\nPlease check the dataset directory structure; the following naming patterns are supported:")
         print("  - fold_1_train.csv + fold_1_val.csv")
         print("  - fold1_train.csv + fold1_val.csv")
         print("  - train_fold_1.csv + val_fold_1.csv")
         print("  - train_1.csv + val_1.csv")
-        print("  - fold_1.csv (单个文件)")
+        print("  - fold_1.csv (single file)")
         return
 
-    print(f"\n找到 {len(fold_files)} 个 fold 的数据集")
+    print(f"\nFound {len(fold_files)} fold datasets")
 
     # Check the pretrained model
     if not os.path.exists(pretrained_model_path):
-        print(f"错误：预训练模型不存在：{pretrained_model_path}")
+        print(f"Error: pretrained model not found: {pretrained_model_path}")
         return
 
     # Load protein graph data
-    print("\n加载蛋白质图数据...")
+    print("\nLoading protein graph data...")
     lincs_edge_index, lincs_edge_attr, gene_list = load_protein_graph_data(gene_list_file)
     if lincs_edge_index is not None:
-        print(f"蛋白质图：{len(gene_list)} 个节点，{lincs_edge_index.size(1)} 条边")
+        print(f"Protein graph: {len(gene_list)} nodes, {lincs_edge_index.size(1)} edges")
         lincs_edge_index = lincs_edge_index.to(device)
         if lincs_edge_attr is not None:
             lincs_edge_attr = lincs_edge_attr.to(device)
     else:
-        print("警告：蛋白质图加载失败，将使用默认图结构")
+        print("Warning: failed to load the protein graph; using the default graph structure")
         lincs_edge_index = None
         lincs_edge_attr = None
 
@@ -448,19 +448,19 @@ def main():
     os.makedirs(output_dir, exist_ok=True)
 
     # Preload the checkpoint (read only once)
-    print(f"\n加载预训练模型：{pretrained_model_path}")
+    print(f"\nLoading pretrained model: {pretrained_model_path}")
     checkpoint = torch.load(pretrained_model_path, map_location=device, weights_only=False)
 
     # Train each fold
     cv_results = []
     for fold_num, (train_csv, val_csv) in enumerate(fold_files):
         if val_csv is None:
-            print(f"\n跳过 Fold {fold_num + 1}：验证集文件缺失")
+            print(f"\nSkipping Fold {fold_num + 1}: validation set file is missing")
             continue
 
         # ===== Recreate the model and load pretrained weights for each fold =====
         print(f"\n{'='*50}")
-        print(f"Fold {fold_num + 1}: 重新创建模型并加载预训练权重")
+        print(f"Fold {fold_num + 1}: recreating the model and loading pretrained weights")
         print(f"{'='*50}")
 
         model = MultimodalFinetuneModel(
@@ -500,7 +500,7 @@ def main():
 
             if not skip and k in model_dict:
                 if v.shape != model_dict[k].shape:
-                    print(f"  ⚠ 跳过维度不匹配的参数: {k} (checkpoint: {v.shape}, model: {model_dict[k].shape})")
+                    print(f"  ⚠ Skipping parameter with mismatched shape: {k} (checkpoint: {v.shape}, model: {model_dict[k].shape})")
                     skip = True
 
             if not skip and k in model_dict:
@@ -515,9 +515,9 @@ def main():
         # 4. Move the model to the device
         model = model.to(device)
 
-        print(f"预训练模型加载完成！")
-        print(f"  - 加载的参数：{len(filtered_pretrained_dict)}")
-        print(f"  - 跳过的预训练头参数：{sum(skipped_keys.values())}")
+        print(f"Pretrained model loaded!")
+        print(f"  - Loaded parameters: {len(filtered_pretrained_dict)}")
+        print(f"  - Skipped pretrained head parameters: {sum(skipped_keys.values())}")
         for key, count in skipped_keys.items():
             if count > 0:
                 print(f"    - {key}: {count}")
@@ -541,7 +541,7 @@ def main():
 
     # Compute average results
     print("\n" + "=" * 60)
-    print("5 折交叉验证完成！")
+    print("5-fold cross-validation complete!")
     print("=" * 60)
 
     # Metric names following cv_5fold_final.py
@@ -564,7 +564,7 @@ def main():
         mean_results[key] = np.mean(values)
         std_results[key] = np.std(values)
 
-    print("\n最终结果 (均值 ± 标准差):")
+    print("\nFinal results (mean ± std):")
     for key in metrics_keys:
         print(f"{metric_names[key]:<15} {mean_results[key]:.4f} ± {std_results[key]:.4f}")
 
@@ -576,29 +576,29 @@ def main():
 
     with open(results_file, 'w', encoding='utf-8') as f:
         f.write("=" * 60 + "\n")
-        f.write("5 折交叉验证结果\n")
+        f.write("5-fold cross-validation results\n")
         f.write("=" * 60 + "\n\n")
 
         # Record basic info
-        f.write(f"实验时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
-        f.write(f"使用模态：{modalities}\n")
-        f.write(f"预训练模型：{pretrained_model_path}\n")
-        f.write(f"数据集：{base_dir}\n")
+        f.write(f"Experiment time: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
+        f.write(f"Modalities: {modalities}\n")
+        f.write(f"Pretrained model: {pretrained_model_path}\n")
+        f.write(f"Dataset: {base_dir}\n")
         f.write(f"Epochs: {epochs}\n")
         f.write(f"Batch Size: {batch_size}\n")
         f.write(f"Learning Rate: {learning_rate}\n")
         f.write(f"Device: {device}\n\n")
 
-        f.write("每折结果:\n")
+        f.write("Per-fold results:\n")
         for i, result in enumerate(cv_results):
             f.write(f"\nFold {i+1}:\n")
-            f.write(f"  使用模态：{result.get('modalities', 'N/A')}\n")
-            f.write(f"  训练时间：{result.get('training_time', 0):.2f} 秒\n")
+            f.write(f"  Modalities: {result.get('modalities', 'N/A')}\n")
+            f.write(f"  Training time: {result.get('training_time', 0):.2f} s\n")
             for key in metrics_keys:
                 f.write(f"  {metric_names[key]:<15} {result[key]:.4f}\n")
 
         f.write("\n" + "=" * 60 + "\n")
-        f.write("汇总 (均值 ± 标准差):\n")
+        f.write("Summary (mean ± std):\n")
         f.write("=" * 60 + "\n")
 
         # Compute total and average training time
@@ -609,13 +609,13 @@ def main():
         time_values = [result.get('training_time', 0) for result in cv_results]
         time_std = np.std(time_values) if len(time_values) > 0 else 0
 
-        f.write(f"总训练时间：{total_time:.2f} 秒 ({total_time/60:.2f} 分钟)\n")
-        f.write(f"平均每折时间：{avg_time:.2f} ± {time_std:.2f} 秒\n\n")
+        f.write(f"Total training time: {total_time:.2f} s ({total_time/60:.2f} min)\n")
+        f.write(f"Average time per fold: {avg_time:.2f} ± {time_std:.2f} s\n\n")
 
         for key in metrics_keys:
             f.write(f"{metric_names[key]:<15} {mean_results[key]:.4f} ± {std_results[key]:.4f}\n")
 
-    print(f"\n结果已保存到：{results_file}")
+    print(f"\nResults saved to: {results_file}")
 
     # Save results
     results_df = pd.DataFrame({
@@ -625,7 +625,7 @@ def main():
     })
     results_path = os.path.join(output_dir, "cv_results.csv")
     results_df.to_csv(results_path, index=False)
-    print(f"\n结果已保存到：{results_path}")
+    print(f"\nResults saved to: {results_path}")
     print("=" * 60)
 
 

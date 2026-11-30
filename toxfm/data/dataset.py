@@ -130,7 +130,7 @@ class MultimodalFinetuneDataset(Dataset):
         elif 'label' in df.columns:
             self.labels = df['label'].astype(int).tolist()
         else:
-            raise ValueError("CSV文件必须包含'Label'或'label'列")
+            raise ValueError("CSV file must contain a 'Label' or 'label' column")
 
         # Initialize data for each modality
         self.modalities = modalities
@@ -225,7 +225,7 @@ class MultimodalFinetuneDataset(Dataset):
             # Truncate to 978 genes (dimension expected by the model)
             if len(gene_cols) > 978:
                 gene_cols = gene_cols[:978]
-                logger.info(f"LINCS 数据截断到 978 个基因")
+                logger.info(f"LINCS data truncated to 978 genes")
 
             self.gene_expression_data = df[gene_cols].values.astype(np.float32)
 

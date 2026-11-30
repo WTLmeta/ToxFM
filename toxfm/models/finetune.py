@@ -328,7 +328,7 @@ class MultimodalFinetuneModel(torch.nn.Module):
             repr_list.append(representations['lincs_graph_repr'].to(device))
 
         if len(repr_list) == 0:
-            raise ValueError("至少需要一种类型的输入表示")
+            raise ValueError("At least one type of input representation is required")
 
         # If there is only one representation, return it directly
         if len(repr_list) == 1:

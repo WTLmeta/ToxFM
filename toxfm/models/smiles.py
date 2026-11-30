@@ -267,7 +267,7 @@ class SMILESRNNEncoder(nn.Module):
             self.rnn = nn.GRU(embed_dim, hidden_dim, num_layers=num_layers,
                              batch_first=True, bidirectional=True, dropout=0.1)
         else:
-            raise ValueError(f"不支持的 RNN 类型：{rnn_type}")
+            raise ValueError(f"Unsupported RNN type: {rnn_type}")
 
         # Projection layer
         self.output_proj = nn.Linear(hidden_dim * 2, embed_dim)  # bidirectional, hence *2

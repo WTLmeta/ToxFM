@@ -38,10 +38,10 @@ def train_multimodal_pretrain(csv_file_path, output_model_path, epochs=20, batch
                    ['smiles', 'mol', 'lincs_embed', 'lincs_graph'] - all four modalities
         gene_list_file: path to the LINCS gene list file (used to build the protein graph)
     """
-    print(f"开始多模态预训练，使用模态: {modalities}")
+    print(f"Starting multimodal pretraining with modalities: {modalities}")
 
     # Read CSV data
-    print("1. 读取CSV数据...")
+    print("1. Reading CSV data...")
     df = pd.read_csv(csv_file_path)
 
     # Filter out invalid SMILES
@@ -49,23 +49,23 @@ def train_multimodal_pretrain(csv_file_path, output_model_path, epochs=20, batch
     df = df[df['SMILES'].notna() & (df['SMILES'].str.strip() != '')]
     filtered_count = original_count - len(df)
     if filtered_count > 0:
-        print(f"过滤掉 {filtered_count} 个无效SMILES样本")
+        print(f"Filtered out {filtered_count} invalid SMILES samples")
 
     # Extract SMILES and gene expression data
     smiles_list = df['SMILES'].tolist()
     gene_cols = [col for col in df.columns if col not in ['pert_id', 'SMILES']]
     gene_expression_data = df[gene_cols].values.astype(np.float32)
 
-    print(f"读取到 {len(smiles_list)} 个分子样本")
-    print(f"基因表达数据维度: {gene_expression_data.shape}")
+    print(f"Loaded {len(smiles_list)} molecule samples")
+    print(f"Gene expression data shape: {gene_expression_data.shape}")
 
     # Build the vocabulary
-    print("2. 创建词汇表...")
+    print("2. Building vocabulary...")
     vocab = SMILESVocabulary()
-    print(f"词汇表大小: {vocab.vocab_size}")
+    print(f"Vocabulary size: {vocab.vocab_size}")
 
     # Create the dataset
-    print("3. 创建多模态数据集...")
+    print("3. Creating multimodal dataset...")
     dataset = MultimodalDataset(csv_file_path, vocab, max_len=max_len, modalities=modalities)
 
     # Custom collate function to handle mixed data types
@@ -98,7 +98,7 @@ def train_multimodal_pretrain(csv_file_path, output_model_path, epochs=20, batch
     lincs_gene_list = []
 
     if ('lincs_graph' in modalities or 'lincs_embed' in modalities) and gene_list_file:
-        print("4a. 加载LINCS蛋白质图数据...")
+        print("4a. Loading LINCS protein graph data...")
         lincs_edge_index, lincs_edge_attr, lincs_gene_list = load_protein_graph_data(gene_list_file)
         if lincs_edge_index is not None:
             lincs_edge_index = lincs_edge_index.to(device)
@@ -106,10 +106,10 @@ def train_multimodal_pretrain(csv_file_path, output_model_path, epochs=20, batch
                 lincs_edge_attr = lincs_edge_attr.to(device)
             print(f"Loaded LINCS graph with {len(lincs_gene_list)} nodes and {lincs_edge_index.size(1)} edges")
         else:
-            print("警告: 未能加载LINCS图数据，将使用虚拟图结构")
+            print("Warning: failed to load LINCS graph data, a dummy graph structure will be used")
 
     # Create the multimodal model
-    print("4b. 创建多模态模型...")
+    print("4b. Creating multimodal model...")
     model = MultimodalPretrainModel(
         vocab_size=vocab.vocab_size,
         num_layer=num_layer,
@@ -134,7 +134,7 @@ def train_multimodal_pretrain(csv_file_path, output_model_path, epochs=20, batch
     # Dynamic loss balancer
     loss_balancer = DynamicLossBalancer(modalities, momentum=0.9)
 
-    print("5. 开始训练...")
+    print("5. Starting training...")
     model.train()
 
     for epoch in range(epochs):
@@ -266,7 +266,7 @@ def train_multimodal_pretrain(csv_file_path, output_model_path, epochs=20, batch
 
                     # Set to 0 if NaN
                     if torch.isnan(contrastive_loss):
-                        print("警告: 对比损失出现NaN，设为0")
+                        print("Warning: contrastive loss is NaN, setting to 0")
                         contrastive_loss = torch.tensor(0.0, device=mol_proj.device)
 
                 losses['contrastive_loss'] = contrastive_loss.item()
@@ -344,7 +344,7 @@ def train_multimodal_pretrain(csv_file_path, output_model_path, epochs=20, batch
                     loss_tensor = loss_tensor_map[mod]
                     # Check whether the single loss is NaN
                     if torch.isnan(loss_tensor) or torch.isinf(loss_tensor):
-                        print(f"警告: {mod}损失出现NaN/Inf，设为0")
+                        print(f"Warning: {mod} loss is NaN/Inf, setting to 0")
                         loss_tensor = torch.tensor(0.0, device=device)
                     scaled_losses[mod] = loss_tensor * current_weights.get(mod, 1.0)
                     total_batch_loss = total_batch_loss + scaled_losses[mod]
@@ -353,20 +353,20 @@ def train_multimodal_pretrain(csv_file_path, output_model_path, epochs=20, batch
                     edge_pred_loss = outputs.get('lincs_graph_edge_pred_loss', None)
                     if edge_pred_loss is not None:
                         if torch.isnan(edge_pred_loss) or torch.isinf(edge_pred_loss):
-                            print(f"警告: lincs_graph_edge_pred_loss出现NaN/Inf，设为0")
+                            print(f"Warning: lincs_graph_edge_pred_loss is NaN/Inf, setting to 0")
                             edge_pred_loss = torch.tensor(0.0, device=device)
                         scaled_losses[mod] = edge_pred_loss * current_weights.get(mod, 1.0)
                         total_batch_loss = total_batch_loss + scaled_losses[mod]
 
             # Check whether total_batch_loss is NaN or Inf
             if torch.isnan(total_batch_loss) or torch.isinf(total_batch_loss):
-                print(f"警告: total_batch_loss出现NaN/Inf，跳过此batch")
-                print(f"  各损失值: {losses}")
+                print(f"Warning: total_batch_loss is NaN/Inf, skipping this batch")
+                print(f"  Individual loss values: {losses}")
                 continue
 
             # Check whether there is actual gradient flow (scaled_losses not empty)
             if len(scaled_losses) == 0:
-                print(f"警告: 没有任何损失被累加，跳过此batch")
+                print(f"Warning: no losses were accumulated, skipping this batch")
                 continue
 
             # Backpropagation
@@ -391,7 +391,7 @@ def train_multimodal_pretrain(csv_file_path, output_model_path, epochs=20, batch
         print(f"Epoch {epoch + 1}/{epochs}, Average Loss: {avg_total_loss:.4f}")
 
     # Save the model
-    print(f"6. 保存模型到 {output_model_path}")
+    print(f"6. Saving model to {output_model_path}")
     torch.save({
         'model_state_dict': model.state_dict(),
         'model_config': {
@@ -407,7 +407,7 @@ def train_multimodal_pretrain(csv_file_path, output_model_path, epochs=20, batch
         },
         'modalities_used': modalities
     }, output_model_path)
-    print("多模态预训练完成!")
+    print("Multimodal pretraining complete!")
 
 
 def predict_with_modalities(model, mol_data=None, smiles_tokens=None,
@@ -446,7 +446,7 @@ if __name__ == "__main__":
 
     # Check if CUDA is available
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"使用设备: {device}")
+    print(f"Using device: {device}")
 
     # Define the modality combination to use
     # Use all four modalities

@@ -11,7 +11,7 @@ def load_lincs_data(filepath):
         gene_expression = df[gene_cols].values
         return df, gene_cols, gene_expression
     except Exception as e:
-        print(f"加载LINCS数据时出错: {e}")
+        print(f"Error loading LINCS data: {e}")
         return None, [], None
 
 

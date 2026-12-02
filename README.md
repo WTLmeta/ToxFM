@@ -17,22 +17,24 @@ toxfm/
 │   │   ├── protein_graph.py   # STRING PPI graph construction / loading
 │   │   ├── lincs.py           # LINCS loading + masking
 │   │   ├── dataset.py         # Pretraining / fine-tuning datasets
-│   │   └── folds.py           # Fold-split discovery utilities
+│   │   ├── folds.py           # Fold-split discovery utilities
+│   │   └── Tox_FM_datasets.zip # Fine-tuning benchmark archive (Git LFS)
 │   └── utils/
 │       └── metrics.py         # Evaluation metrics + FocalLoss
 ├── train_pretrain.py          # Pretraining entry point
 ├── train_finetune.py          # Fine-tuning entry point (single CV, StratifiedKFold)
 ├── run_cv.py                  # 5-fold cross-validation entry point
+├── run_scaffold_split.py      # Scaffold-based 5-fold split (no scaffold overlap)
 ├── gene_list.txt              # LINCS probe/gene list used to build the PPI graph
 ```
 
 ## Dataset
 
-The curated toxicity benchmark is distributed in this repository as **`Tox_FM_datasets.zip`**, stored with **Git LFS** together with the pretraining corpus:
+The curated toxicity benchmark is distributed in this repository as **`toxfm/data/Tox_FM_datasets.zip`**, stored with **Git LFS** together with the pretraining corpus:
 
 | File | Size | Content |
 |---|---|---|
-| `Tox_FM_datasets.zip` | 108 MB | Fine-tuning benchmark; unzips to `Tox_FM_datasets.csv` (434 MB) |
+| `toxfm/data/Tox_FM_datasets.zip` | 108 MB | Fine-tuning benchmark; unzips to `Tox_FM_datasets.csv` (434 MB) |
 | `merged_lincs_combined.csv` | 553 MB | Pretraining corpus (`SMILES` + `LINCS_*` columns, no `Label`) |
 
 ### Downloading the datasets
@@ -49,13 +51,13 @@ git lfs pull                                 # download the actual data files
 If you already cloned the repository without LFS, simply run `git lfs pull` inside it. Afterwards verify the sizes:
 
 ```bash
-ls -lh Tox_FM_datasets.zip merged_lincs_combined.csv   # 108 MB / 553 MB
+ls -lh toxfm/data/Tox_FM_datasets.zip merged_lincs_combined.csv   # 108 MB / 553 MB
 ```
 
 ### Extracting the benchmark
 
 ```bash
-unzip Tox_FM_datasets.zip        # produces Tox_FM_datasets.csv
+unzip toxfm/data/Tox_FM_datasets.zip        # produces Tox_FM_datasets.csv
 ```
 
 | Property | Value |
@@ -164,13 +166,30 @@ python train_finetune.py \
 
 > `--modalities` accepts any combination of `mol`, `smiles`, `lincs_embed`, `lincs_graph`. The `gene_list_file` is required when `lincs_graph` is used.
 
-### 3. Cross-validation on pre-split folds
+### 3. Scaffold-based 5-fold splitting
 
-`run_cv.py` runs 5-fold cross-validation on a dataset that is already partitioned into fold files, and exports per-fold and aggregated metrics:
+`run_scaffold_split.py` partitions a labeled CSV into 5 folds by Murcko scaffold, ensuring that no scaffold appears in both the training and test set of any fold. Scaffolds are shuffled (seed 42) and greedily assigned to the currently smallest fold to keep fold sizes balanced. Input/output paths are configured in the `datasets` list at the bottom of the script; the splits are written to `scaffold_splits/`:
+
+```bash
+python run_scaffold_split.py
+```
+
+Each dataset produces `scaffold_splits/<dataset>/fold_1 ... fold_5`, and every fold directory contains:
+
+| File | Content |
+|---|---|
+| `train.csv` | Training molecules (scaffolds from the other 4 folds) |
+| `test.csv` | Test molecules (held-out scaffolds) |
+| `train_scaffolds.csv` | Scaffolds used for training |
+| `test_scaffolds.csv` | Held-out scaffolds with molecule counts |
+
+### 4. Cross-validation on pre-split folds
+
+`run_cv.py` runs 5-fold cross-validation on a dataset that is already partitioned into fold files (e.g. produced by `run_scaffold_split.py`), and exports per-fold and aggregated metrics:
 
 ```bash
 python run_cv.py \
-  --base_dir data/dataset_splits \
+  --base_dir scaffold_splits/acute_no_overlap \
   --pretrained_model_path model/multimodal_pretrain_model.pth \
   --gene_list_file gene_list.txt \
   --modalities mol smiles lincs_embed lincs_graph \

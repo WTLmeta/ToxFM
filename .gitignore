@@ -17,6 +17,9 @@ dataset_splits/
 *.zip
 *.tar.gz
 
+# Dataset archive (Git LFS) — moved to toxfm/data/
+!toxfm/data/Tox_FM_datasets.zip
+
 # Legacy scripts (kept locally only)
 legacy/
 explain_buble.py
